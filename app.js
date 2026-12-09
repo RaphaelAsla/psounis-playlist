@@ -24,10 +24,10 @@
   const link = (url, label, n, title = "") => `<a href="${url}" target="_blank" rel="noopener"${title && ` title="${title}"`}>${esc(label)}</a>${
     n == null ? "" : ` <span class="n">${n} βίντεο</span>`}`;
   // one tracked playlist: watched checkbox · link · video count · "review again" toggle
-  const pl = (id, label, n, url = ytUrl(id), title = "") => `<span class="pl">
+  const pl = (id, label, n, url = ytUrl(id), title = "", extra = "") => `<span class="pl">
       <input type="checkbox" class="chk" data-id="${id}" data-s="w"${status[id] === "w" ? " checked" : ""} title="Το είδα" aria-label="Είδα: ${esc(label)}">
       <span>${link(url, label, n, title)}
-      <button class="rev-btn${status[id] === "r" ? " on" : ""}" data-id="${id}" data-s="r" aria-pressed="${status[id] === "r"}" title="Θέλει επανάληψη" aria-label="Επανάληψη: ${esc(label)}">${REVIEW_ICON}</button></span></span>`;
+      <button class="rev-btn${status[id] === "r" ? " on" : ""}" data-id="${id}" data-s="r" aria-pressed="${status[id] === "r"}" title="Θέλει επανάληψη" aria-label="Επανάληψη: ${esc(label)}">${REVIEW_ICON}</button>${extra}</span></span>`;
   const pdf = (url, label = "PDF") => url ? `<a href="${url}" target="_blank" rel="noopener">${label}</a>` : "";
   const docs = (...links) => links.some(Boolean) ? `<span class="docs">${links.join("")}</span>` : "";
   // o = row / test / cards object. o.alt = where to play it when it has no playlist of its own: a deleted
@@ -39,9 +39,9 @@
   const noteOf = o => !o.alt ? "" : o.alt.list
     ? "Ανοίγει στο σημείο του μαθήματος μέσα στη μεγάλη σειρά" + (o.gone ? " (η αρχική playlist διαγράφηκε)" : "")
     : "Η αρχική playlist διαγράφηκε· ανοίγει το βίντεο";
-  const video = (o, label, track = true) => !o.video ? esc(label)
+  const video = (o, label, track = true, extra = "") => !o.video ? esc(label)
     : !usable(o) ? `${esc(label)} <span class="gone" title="Η playlist και τα βίντεό της δεν υπάρχουν πια στο YouTube">δεν υπάρχει πια</span>`
-    : track ? pl(o.video, label, o.count, urlOf(o), noteOf(o)) : link(urlOf(o), label, o.count, noteOf(o));
+    : track ? pl(o.video, label, o.count, urlOf(o), noteOf(o), extra) : link(urlOf(o), label, o.count, noteOf(o));
 
   // only the lesson playlists are tracked; tests and cards are plain links
   const rowIds = r => usable(r) ? [r.video] : [];
@@ -60,6 +60,48 @@
     return `<div class="bar"><i class="w" style="width:${pct(w)}%"></i><i class="r" style="width:${pct(r)}%"></i></div>
       <div class="bar-label">${w} / ${n} είδα${r ? ` · ${r} για επανάληψη` : ""}</div>`;
   }
+
+  // ---------------------------------------------------------------- study plan (schedule.js): which week the programme is in
+  const S = window.PSOUNIS_SCHEDULE;
+  const dayNo = d => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);  // local date, DST-proof
+  const ymd = s => dayNo(new Date(s + "T00:00"));
+  const wkStart = n => n <= 1 ? ymd(S.start) : ymd(S.week2) + 7 * (n - 2);
+  const wkEnd = n => n <= 1 ? ymd(S.week2) - 1 : wkStart(n) + 6;
+  const today = dayNo(new Date());
+  const WEEK = !S || today < ymd(S.start) ? 0 : today < ymd(S.week2) ? 1 : 2 + Math.floor((today - ymd(S.week2)) / 7);
+  const MON = ["Ιαν", "Φεβ", "Μαρ", "Απρ", "Μαΐ", "Ιουν", "Ιουλ", "Αυγ", "Σεπ", "Οκτ", "Νοε", "Δεκ"];
+  const dstr = n => { const d = new Date(n * 864e5); return `${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
+  const short = lesson => esc(String(lesson).split(":")[0].trim());
+  const planOf = (c, r) => WEEK && S.courses[c.code]?.[String(r.lesson || "").split(":")[0].trim()];
+  const when = p => p.w[1] < WEEK ? "past" : p.w[0] <= WEEK ? "now" : "next";
+  const seen = r => rowIds(r).every(i => status[i] === "w");
+  function wkTag(p) {
+    const t = when(p), weeks = p.w[0] === p.w[1] ? p.w[0] : p.w.join("–");
+    const title = `${p.ref} · ${dstr(wkStart(p.w[0]))} – ${dstr(wkEnd(p.w[1]))}${p.opt ? " · προαιρετικό, δεν εξετάζεται" : ""}${p.approx ? " · κατά προσέγγιση" : ""}`;
+    return `<span class="wk ${t}${p.opt ? " opt" : ""}" title="${esc(title)}">${t === "now" ? "τώρα · " : ""}${p.approx ? "~" : ""}εβδ. ${weeks}${p.opt ? " · προαιρετικό" : ""}</span>`;
+  }
+  // row colour: this week's lessons, past lessons not watched yet, optional ones once their time has come
+  const planClass = (p, r) => !p ? "" : p.opt ? (when(p) === "next" ? "" : "opt") : when(p) === "now" ? "now" : when(p) === "past" && !seen(r) ? "late" : "";
+  function planLine(c) {
+    const out = [], here = status[`here:${c.code}`];
+    if (WEEK && S.courses[c.code]) {
+      const rows = c.sections.flatMap(s => s.rows).map(r => [r, planOf(c, r)]).filter(([, p]) => p && !p.opt);
+      const now = rows.filter(([, p]) => when(p) === "now").map(([r]) => short(r.lesson));
+      const late = rows.filter(([r, p]) => when(p) === "past" && !seen(r));
+      out.push(`<span class="now">Πρόγραμμα: εβδομάδα ${WEEK}</span> (${dstr(wkStart(WEEK))} – ${dstr(wkEnd(WEEK))})${
+        S.breaks[WEEK] ? ` · ${S.breaks[WEEK]}` : now.length ? ` · ${now.join(", ")}` : ""}`);
+      if (late.length) out.push(`<span class="late">Πίσω:</span> ${late.map(([r]) => short(r.lesson)).join(", ")} (${
+        late.reduce((n, [r]) => n + (r.count || 0), 0)} βίντεο)`);
+    }
+    if (here) out.push(`<span class="here">Σταμάτησα:</span> ${short(here)}`);
+    return out.length ? `<div class="plan">${out.map(l => `<div>${l}</div>`).join("")}</div>` : "";
+  }
+  // "I stopped here": one per course, stored in the progress object as here:<course> → lesson title
+  const HERE_ICON = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 2.5h7v11L8 10.5l-3.5 3z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+  const hereBtn = (c, r) => {
+    const id = `here:${c.code}`, on = status[id] === r.lesson;
+    return `<button class="here-btn${on ? " on" : ""}" data-id="${esc(id)}" data-s="${esc(r.lesson)}" aria-pressed="${on}" title="Σταμάτησα εδώ" aria-label="Σταμάτησα εδώ: ${esc(r.lesson)}">${HERE_ICON}</button>`;
+  };
 
   // ---------------------------------------------------------------- filter (all / not seen / review)
   let filter = "all";
@@ -85,7 +127,7 @@
     const course = c => {
       const secs = c.sections.map((s, i) => [`#${c.slug}/s${i}`, s.title || "—", [...new Set(s.rows.flatMap(rowIds))]]);
       if (extraFor(c.code).length) secs.push([`#${c.slug}/extra`, "Επιπλέον playlists", extraFor(c.code).map(p => p.id)]);
-      return `<section class="course"><h2><a href="#${c.slug}">${esc(c.code)}</a></h2>${progress(courseIds(c))}
+      return `<section class="course"><h2><a href="#${c.slug}">${esc(c.code)}</a></h2>${progress(courseIds(c))}${planLine(c)}
         <div class="secs">${secs.filter(s => s[2].length).map(s => line(...s)).join("")}</div></section>`;
     };
     const reviews = allItems().filter(x => x.track !== false && status[x.id] === "r");
@@ -117,8 +159,9 @@
         allLinks(s.all, "Όλη η ενότητα σε μία playlist")}</td></tr>`;
       rows.forEach(r => {
         const cell = (o, h) => `<td data-h="${h}" class="${o ? "" : "empty-cell"}">${o ? `<div class="cell"><span>${video(o, o.name, false)}</span>${docs(pdf(o.pdf), pdf(o.sol, "Λύσεις"))}</div>` : ""}</td>`;
-        body += `<tr class="${rowClass(rowIds(r))}">
-          <td class="lesson${r.lesson || r.video ? "" : " empty-cell"}">${r.video ? video(r, r.lesson || "Playlist") : esc(r.lesson)}</td>
+        const p = planOf(c, r);
+        body += `<tr class="${rowClass(rowIds(r))} ${planClass(p, r)}">
+          <td class="lesson${r.lesson || r.video ? "" : " empty-cell"}">${r.video ? video(r, r.lesson || "Playlist", true, r.lesson ? hereBtn(c, r) : "") : esc(r.lesson)}${p ? wkTag(p) : ""}</td>
           ${notes ? `<td class="${r.pdf || r.pdf4 ? "" : "empty-cell"}">${docs(pdf(r.pdf), pdf(r.pdf4, "4 σε 1"))}</td>` : ""}
           ${cell(r.test, "Τεστ")}${cell(r.cards, "Κάρτες")}</tr>`;
       });
@@ -126,6 +169,7 @@
     main.innerHTML = `
       <h1>${esc(c.code)}</h1>
       ${sub}
+      ${planLine(c)}
       ${filterBar(courseIds(c))}
       <table>
         <thead><tr><th>Μάθημα</th>${notes ? "<th>Σημειώσεις</th>" : ""}<th>Τεστ</th><th>Κάρτες</th></tr></thead>
@@ -223,7 +267,7 @@
   $("#import").addEventListener("change", async e => {
     try {
       const data = JSON.parse(await e.target.files[0].text());
-      Object.entries(data).forEach(([k, v]) => { if (v === "w" || v === "r") status[k] = v; });
+      Object.entries(data).forEach(([k, v]) => { if (v === "w" || v === "r" || (k.startsWith("here:") && typeof v === "string")) status[k] = v; });
       save(); render(true);
     } catch (err) { alert("Μη έγκυρο αρχείο προόδου."); }
   });

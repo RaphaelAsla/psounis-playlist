@@ -139,3 +139,24 @@ tr.rev { background: color-mix(in srgb, var(--review) 9%, transparent); }
   td.empty-cell { display: none; }
   .courses { grid-template-columns: 1fr; gap: 40px; }
 }
+
+/* study plan: this week · behind · optional; "I stopped here" bookmark */
+:root { --now: #2563eb; --late: #c2410c; --opt: #7c3aed; }
+:root[data-theme="dark"] { --now: #6b9bf5; --late: #f0855a; --opt: #b197f5; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --now: #6b9bf5; --late: #f0855a; --opt: #b197f5; } }
+.plan { font-size: 13px; color: var(--muted); margin: 10px 0 0; display: grid; gap: 2px; }
+.plan .now { color: var(--now); font-weight: 600; } .plan .late { color: var(--late); font-weight: 600; } .plan .here { color: var(--text); font-weight: 600; }
+.wk { display: block; margin: 1px 0 0 24px; font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; cursor: help; }
+.wk.now { color: var(--now); font-weight: 600; } .wk.opt { color: var(--opt); }
+tr.now td.lesson { box-shadow: inset 3px 0 var(--now); }
+tr.late td.lesson { box-shadow: inset 3px 0 var(--late); }
+tr.opt td.lesson { box-shadow: inset 3px 0 var(--opt); }
+tr.opt .lesson a { color: var(--muted); font-style: italic; }
+.here-btn { display: inline-grid; place-items: center; width: 24px; height: 22px; vertical-align: middle; margin: -2px 0 0; padding: 0; border: 0;
+  border-radius: 6px; background: none; color: var(--muted); cursor: pointer; opacity: 0; }
+.here-btn svg { width: 15px; height: 15px; }
+.here-btn:hover { background: var(--surface-2); color: var(--text); }
+tr:hover .here-btn, .here-btn:focus-visible { opacity: 1; }
+.here-btn.on { opacity: 1; color: var(--now); }
+.here-btn.on path { fill: currentColor; }
+@media (hover: none) { .here-btn { opacity: .55; } }
