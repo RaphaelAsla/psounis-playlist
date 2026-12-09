@@ -147,7 +147,7 @@ tr.rev { background: color-mix(in srgb, var(--review) 9%, transparent); }
 .plan { font-size: 13px; color: var(--muted); margin: 10px 0 0; display: grid; gap: 2px; }
 .plan .now { color: var(--now); font-weight: 600; } .plan .late { color: var(--late); font-weight: 600; } .plan .here { color: var(--text); font-weight: 600; }
 .wk { display: block; margin: 1px 0 0 24px; font-size: 12px; font-weight: 400; color: var(--muted); white-space: nowrap; cursor: help; }
-.wk.now { color: var(--now); font-weight: 600; } .wk.opt { color: var(--opt); }
+tr.now .wk { color: var(--now); font-weight: 600; } tr.late .wk { color: var(--late); font-weight: 600; } tr.opt .wk { color: var(--opt); font-weight: 600; }
 tr.now td.lesson { box-shadow: inset 3px 0 var(--now); }
 tr.late td.lesson { box-shadow: inset 3px 0 var(--late); }
 tr.opt td.lesson { box-shadow: inset 3px 0 var(--opt); }
