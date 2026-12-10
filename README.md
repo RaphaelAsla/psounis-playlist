@@ -9,7 +9,7 @@ This site keeps his layout for each course (Μάθημα · Σημειώσεις
 
 - mark each playlist **✓ Είδα** (watched) or **↻ Επανάληψη** (review again);
 - bookmark the lesson where you stopped in each course;
-- for ΠΛΗ30 and ΠΛΗ31, see which week of the ΕΑΠ study plan it is, which lessons belong to it, which past ones you
+- for ΠΛΗ20, ΠΛΗ30 and ΠΛΗ31, see which week of the ΕΑΠ study plan it is, which lessons belong to it, which past ones you
   haven't watched yet, and which are optional (`schedule.js`, written by hand; update it every academic year);
 - see your progress per course;
 - filter by "Δεν έχω δει" (not seen yet) or "Επανάληψη" (review);
